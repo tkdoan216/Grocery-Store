@@ -10,8 +10,8 @@ WORKDIR /app
 COPY --from=build /build/out ./out
 COPY --from=build /build/lib ./lib
 COPY grocerystore-web-main ./grocerystore-web-main
-COPY database/hosted-schema.sql database/account-directories.sql ./database/
+COPY database/schema.sql ./database/
 ENV GROCERY_BIND_HOST=0.0.0.0 GROCERY_SECURE_COOKIES=true
 EXPOSE 8080
 USER 10001:10001
-CMD ["java", "-cp", "out:lib/*", "Main"]
+CMD ["java", "-cp", "out:lib/*", "grocerystore.Main"]

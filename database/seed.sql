@@ -1,8 +1,6 @@
--- Local schema seed. Demo accounts are intentionally not inserted.
-USE grocery_store;
 -- Optional, repeatable demo data for a fresh local database.
--- Run schema.sql first, then run this file manually.
--- This file never creates users or writes passwords. The demo orders are added
+-- Select the initialized database, then run this file manually.
+-- This file never creates accounts or writes passwords. The demo orders are added
 -- only when the matching seeded customers and deliveryman already exist.
 
 START TRANSACTION;
@@ -70,12 +68,12 @@ FROM (
 JOIN products p ON p.product_name = v.product_name
 WHERE NOT EXISTS (SELECT 1 FROM inventory_batches b WHERE b.product_id = p.product_id AND b.discarded_at IS NULL);
 
--- Three sample orders, one for each status, shown only when demo users exist.
+-- Three sample orders, one for each status, shown only when demo accounts exist.
 INSERT INTO orders (customer_id, order_date, status, total_amount, delivery_address, deliveryman_id)
 SELECT customer.user_id, TIMESTAMP(DATE_SUB(CURRENT_DATE, INTERVAL 3 DAY), '12:00:00'),
        'DELIVERED', 5.10, '12 Example Street, District 1', courier.user_id
-FROM users customer JOIN users courier ON courier.username = 'delivery1' AND courier.role = 'DELIVERYMAN' AND courier.active = TRUE
-WHERE customer.username = 'jamie' AND customer.role = 'CUSTOMER' AND customer.active = TRUE
+FROM accounts customer JOIN accounts courier ON courier.username = 'delivery1' AND courier.role = 'DELIVERYMAN' AND courier.active = TRUE AND courier.deleted_at IS NULL
+WHERE customer.username = 'jamie' AND customer.role = 'CUSTOMER' AND customer.active = TRUE AND customer.deleted_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = customer.user_id AND o.status = 'DELIVERED'
                   AND o.total_amount = 5.10 AND o.delivery_address = '12 Example Street, District 1'
                   AND o.order_date = TIMESTAMP(DATE_SUB(CURRENT_DATE, INTERVAL 3 DAY), '12:00:00'));
@@ -83,8 +81,8 @@ WHERE customer.username = 'jamie' AND customer.role = 'CUSTOMER' AND customer.ac
 INSERT INTO orders (customer_id, order_date, status, total_amount, delivery_address, deliveryman_id)
 SELECT customer.user_id, DATE_SUB(TIMESTAMP(CURRENT_DATE, '00:00:00'), INTERVAL 2 HOUR),
        'PENDING', 8.30, '45 Sample Avenue, District 3', NULL
-FROM users customer
-WHERE customer.username = 'riley' AND customer.role = 'CUSTOMER' AND customer.active = TRUE
+FROM accounts customer
+WHERE customer.username = 'riley' AND customer.role = 'CUSTOMER' AND customer.active = TRUE AND customer.deleted_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = customer.user_id AND o.status = 'PENDING'
                   AND o.total_amount = 8.30 AND o.delivery_address = '45 Sample Avenue, District 3'
                   AND o.order_date = DATE_SUB(TIMESTAMP(CURRENT_DATE, '00:00:00'), INTERVAL 2 HOUR));
@@ -92,8 +90,8 @@ WHERE customer.username = 'riley' AND customer.role = 'CUSTOMER' AND customer.ac
 INSERT INTO orders (customer_id, order_date, status, total_amount, delivery_address, deliveryman_id)
 SELECT customer.user_id, TIMESTAMP(DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY), '12:00:00'),
        'BEING_DELIVERED', 6.10, '12 Example Street, District 1', courier.user_id
-FROM users customer JOIN users courier ON courier.username = 'delivery1' AND courier.role = 'DELIVERYMAN' AND courier.active = TRUE
-WHERE customer.username = 'jamie' AND customer.role = 'CUSTOMER' AND customer.active = TRUE
+FROM accounts customer JOIN accounts courier ON courier.username = 'delivery1' AND courier.role = 'DELIVERYMAN' AND courier.active = TRUE AND courier.deleted_at IS NULL
+WHERE customer.username = 'jamie' AND customer.role = 'CUSTOMER' AND customer.active = TRUE AND customer.deleted_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = customer.user_id AND o.status = 'BEING_DELIVERED'
                   AND o.total_amount = 6.10 AND o.delivery_address = '12 Example Street, District 1');
 
@@ -108,7 +106,7 @@ FROM (
     SELECT 'jamie', 'BEING_DELIVERED', 6.10, '12 Example Street, District 1', 1, '12:00:00', 'Pasta 500g', 2, 1.40 UNION ALL
     SELECT 'jamie', 'BEING_DELIVERED', 6.10, '12 Example Street, District 1', 1, '12:00:00', 'Canned Tomatoes', 3, 1.10
 ) v
-JOIN users customer ON customer.username = v.username AND customer.role = 'CUSTOMER' AND customer.active = TRUE
+JOIN accounts customer ON customer.username = v.username AND customer.role = 'CUSTOMER' AND customer.active = TRUE AND customer.deleted_at IS NULL
 JOIN products p ON p.product_name = v.product_name
 JOIN orders o ON o.customer_id = customer.user_id AND o.status = v.status
               AND o.total_amount = v.total_amount AND o.delivery_address = v.address

@@ -5,7 +5,4 @@
 .env.*
 *.pem
 *.key
-/database/seed.sql
 /database/grocery_store.sql
-!/database/seed.sql
-!/database/hosted-seed.sql

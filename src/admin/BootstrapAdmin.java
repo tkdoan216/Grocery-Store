@@ -51,7 +51,7 @@ public final class BootstrapAdmin {
             }
         } catch (SQLException exception) {
             if (exception.getErrorCode() == 1265) {
-                System.err.println("The accounts.role column must allow ADMIN. Run database/add_admin_role.sql first.");
+                System.err.println("The accounts.role column must allow ADMIN. Run src/admin/migrations/add_admin_role.sql on the legacy schema before initialization.");
             } else {
                 System.err.printf("MySQL error %d: %s%n", exception.getErrorCode(), exception.getMessage());
             }

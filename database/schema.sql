@@ -1,11 +1,4 @@
--- Grocery Store Management System - Schema
-DROP DATABASE IF EXISTS grocery_store;
-CREATE DATABASE grocery_store
-    CHARACTER SET utf8mb4
-    COLLATE utf8mb4_unicode_ci;
-USE grocery_store;
-
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS accounts (
     user_id       INT          NOT NULL AUTO_INCREMENT,
     name          VARCHAR(100) NOT NULL,
     username      VARCHAR(50)  NOT NULL,
@@ -15,17 +8,19 @@ CREATE TABLE users (
     address       VARCHAR(255) NULL,              -- Customer only
     staff_id      VARCHAR(20)  NULL,              -- Staff only (Manager, Deliveryman, Admin)
     active        BOOLEAN      NOT NULL DEFAULT TRUE,  -- Staff.isWorking()
+    deleted_at    TIMESTAMP NULL DEFAULT NULL,
+    identity_reserved TINYINT GENERATED ALWAYS AS (IF(deleted_at IS NULL, 1, NULL)) VIRTUAL,
     PRIMARY KEY (user_id),
-    UNIQUE KEY uq_users_username (username),
-    UNIQUE KEY uq_users_phone (phone_number),
-    UNIQUE KEY uq_users_staff_id (staff_id),
+    UNIQUE KEY uq_reserved_username (username, identity_reserved),
+    UNIQUE KEY uq_reserved_phone_number (phone_number, identity_reserved),
+    UNIQUE KEY uq_reserved_staff_id (staff_id, identity_reserved),
     CONSTRAINT chk_users_role_fields CHECK (
         (role = 'CUSTOMER' AND address IS NOT NULL AND staff_id IS NULL)
         OR (role <> 'CUSTOMER' AND staff_id IS NOT NULL)
     )
 ) ENGINE = InnoDB;
 
-CREATE TABLE categories (
+CREATE TABLE IF NOT EXISTS categories (
     category_id    INT          NOT NULL AUTO_INCREMENT,
     category_name  VARCHAR(100) NOT NULL,
     description    VARCHAR(255) NULL,
@@ -33,9 +28,7 @@ CREATE TABLE categories (
     UNIQUE KEY uq_categories_name (category_name)
 ) ENGINE = InnoDB;
 
--- A category should not be deleted while it still has products => RESTRICT.
--- expiration_date is NULL for products that do not expire (e.g. salt).
-CREATE TABLE products (
+CREATE TABLE IF NOT EXISTS products (
     product_id       INT           NOT NULL AUTO_INCREMENT,
     product_name     VARCHAR(150)  NOT NULL,
     price            DECIMAL(10,2) NOT NULL,
@@ -53,9 +46,7 @@ CREATE TABLE products (
         ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE = InnoDB;
 
--- Each product can have several inventory lots with independent expiration dates.
--- Composition: deleting a product deletes its stock row (CASCADE).
-CREATE TABLE inventory_batches (
+CREATE TABLE IF NOT EXISTS inventory_batches (
     batch_id             INT  NOT NULL AUTO_INCREMENT,
     product_id           INT  NOT NULL,
     quantity             INT  NOT NULL DEFAULT 0,
@@ -74,9 +65,7 @@ CREATE TABLE inventory_batches (
         ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE = InnoDB;
 
--- delivery_address is a COPY of the customer's address at order time.
--- deliveryman_id stays NULL until a deliveryman starts the delivery.
-CREATE TABLE orders (
+CREATE TABLE IF NOT EXISTS orders (
     order_id          INT           NOT NULL AUTO_INCREMENT,
     customer_id       INT           NOT NULL,
     order_date        DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -90,16 +79,14 @@ CREATE TABLE orders (
     KEY idx_orders_date (order_date),
     CONSTRAINT chk_orders_total CHECK (total_amount >= 0),
     CONSTRAINT fk_orders_customer FOREIGN KEY (customer_id)
-        REFERENCES users (user_id)
+        REFERENCES accounts (user_id)
         ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_orders_deliveryman FOREIGN KEY (deliveryman_id)
-        REFERENCES users (user_id)
+        REFERENCES accounts (user_id)
         ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE = InnoDB;
 
--- unit_price is the price at order time, so old orders keep their total even if the product price changes later.
--- A product that appears in an order cannot be deleted => RESTRICT
-CREATE TABLE order_items (
+CREATE TABLE IF NOT EXISTS order_items (
     order_id    INT           NOT NULL,
     product_id  INT           NOT NULL,
     quantity    INT           NOT NULL,
@@ -115,6 +102,61 @@ CREATE TABLE order_items (
         ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE = InnoDB;
 
-CREATE USER IF NOT EXISTS 'grocery_app'@'localhost' IDENTIFIED BY 'ChangeMe_123!';
-GRANT SELECT, INSERT, UPDATE, DELETE ON grocery_store.* TO 'grocery_app'@'localhost';
-FLUSH PRIVILEGES;
+DELIMITER $$
+CREATE TABLE IF NOT EXISTS users (
+    user_id INT PRIMARY KEY, FOREIGN KEY (user_id) REFERENCES accounts(user_id) ON DELETE CASCADE,
+    name VARCHAR(100) NOT NULL, username VARCHAR(50) NOT NULL,
+    phone_number VARCHAR(20) NOT NULL, address VARCHAR(255),
+    role VARCHAR(20) NOT NULL CHECK (role = 'CUSTOMER'), active BOOLEAN NOT NULL
+) ENGINE=InnoDB$$
+
+CREATE TABLE IF NOT EXISTS staff (
+    user_id INT PRIMARY KEY, FOREIGN KEY (user_id) REFERENCES accounts(user_id) ON DELETE CASCADE,
+    staff_id VARCHAR(20) NOT NULL, name VARCHAR(100) NOT NULL, username VARCHAR(50) NOT NULL,
+    phone_number VARCHAR(20) NOT NULL,
+    role VARCHAR(20) NOT NULL CHECK (role IN ('MANAGER','DELIVERYMAN')), active BOOLEAN NOT NULL
+) ENGINE=InnoDB$$
+
+CREATE TRIGGER IF NOT EXISTS directory_account_insert AFTER INSERT ON accounts FOR EACH ROW
+BEGIN
+    IF NEW.deleted_at IS NULL AND NEW.role = 'CUSTOMER' THEN
+        INSERT INTO users VALUES (NEW.user_id, NEW.name, NEW.username, NEW.phone_number, NEW.address, NEW.role, NEW.active);
+    ELSEIF NEW.deleted_at IS NULL AND NEW.role IN ('MANAGER','DELIVERYMAN') THEN
+        INSERT INTO staff VALUES (NEW.user_id, NEW.staff_id, NEW.name, NEW.username, NEW.phone_number, NEW.role, NEW.active);
+    END IF;
+END$$
+
+CREATE TRIGGER IF NOT EXISTS directory_customer_delete AFTER DELETE ON users FOR EACH ROW
+UPDATE accounts SET active = FALSE, deleted_at = CURRENT_TIMESTAMP WHERE user_id = OLD.user_id$$
+
+CREATE TRIGGER IF NOT EXISTS directory_staff_delete AFTER DELETE ON staff FOR EACH ROW
+BEGIN
+    UPDATE accounts SET active = FALSE, deleted_at = CURRENT_TIMESTAMP WHERE user_id = OLD.user_id;
+    UPDATE orders SET deliveryman_id = NULL, status = 'PENDING' WHERE deliveryman_id = OLD.user_id
+        AND status IN ('PENDING','BEING_DELIVERED');
+END$$
+
+CREATE TRIGGER IF NOT EXISTS directory_customer_edit AFTER UPDATE ON users FOR EACH ROW
+BEGIN
+    IF NEW.user_id <> OLD.user_id THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Account ID cannot change'; END IF;
+    UPDATE accounts SET name = NEW.name, username = NEW.username, phone_number = NEW.phone_number,
+        address = NEW.address, active = NEW.active WHERE user_id = OLD.user_id;
+END$$
+
+CREATE TRIGGER IF NOT EXISTS directory_staff_edit AFTER UPDATE ON staff FOR EACH ROW
+BEGIN
+    IF NEW.user_id <> OLD.user_id OR NEW.role <> OLD.role THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Account ID and role cannot change'; END IF;
+    IF NOT NEW.active AND EXISTS(SELECT 1 FROM orders WHERE deliveryman_id = OLD.user_id AND status = 'BEING_DELIVERED')
+        THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Reassign or finish the active delivery first'; END IF;
+    UPDATE accounts SET name = NEW.name, username = NEW.username, phone_number = NEW.phone_number,
+        staff_id = NEW.staff_id, active = NEW.active WHERE user_id = OLD.user_id;
+END$$
+
+INSERT INTO users
+SELECT a.user_id, a.name, a.username, a.phone_number, a.address, a.role, a.active FROM accounts a
+WHERE a.deleted_at IS NULL AND a.role = 'CUSTOMER' AND NOT EXISTS (SELECT 1 FROM users u WHERE u.user_id = a.user_id)$$
+
+INSERT INTO staff
+SELECT a.user_id, a.staff_id, a.name, a.username, a.phone_number, a.role, a.active FROM accounts a
+WHERE a.deleted_at IS NULL AND a.role IN ('MANAGER','DELIVERYMAN') AND NOT EXISTS (SELECT 1 FROM staff s WHERE s.user_id = a.user_id)$$
+DELIMITER ;

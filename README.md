@@ -20,7 +20,7 @@ The browser calls the Java HTTP API. Java endpoints validate requests and check 
 | --- | --- |
 | [src/](src/) | Java endpoints, controllers, JDBC DAOs, and terminal utilities. |
 | [grocerystore-web-main/](grocerystore-web-main/) | HTML pages, styles, and JavaScript. |
-| [database/](database/) | Separate local and hosted schemas, account directory setup, and optional seed data. |
+| [database/](database/) | Shared MySQL schema and optional demo seed data. |
 | [lib/](lib/) | MySQL Connector/J, Gson, jBCrypt, HikariCP, and SLF4J. |
 | [Dockerfile](Dockerfile) | Java 17 build and runtime configuration for deployment. |
 
@@ -28,7 +28,7 @@ The browser calls the Java HTTP API. Java endpoints validate requests and check 
 
 Install JDK 17 and start MySQL. Create an empty database named `grocery_store`. Use a MySQL account with permission to create tables and triggers in that database. Open PowerShell in the project root and run:
 
-For a fresh local database, run `database/schema.sql`, then `database/seed.sql` in MySQL Workbench. The seed file adds catalog data and three sample orders when its demo users already exist. It does not add passwords or reset existing data. `database/hosted-schema.sql` is used by the Railway app and is intentionally separate from the local schema. The app deployment uses `database/account-directories.sql` for the customer and staff directory tables.
+The Java initializer uses `database/schema.sql` for both local MySQL and Railway. After initializing the database, select it in MySQL Workbench and run `database/seed.sql` if you want sample data. It adds catalog data and demo orders when the corresponding demo accounts exist. Keep `database/grocery_store.sql`, the local database dump, private.
 
 ```powershell
 $env:GROCERY_DB_URL = 'jdbc:mysql://localhost:3306/grocery_store'
@@ -43,10 +43,10 @@ if ($LASTEXITCODE -ne 0) { throw 'Java compilation failed.' }
 java -cp 'out;lib/*' admin.InitializeDatabase
 if ($LASTEXITCODE -ne 0) { throw 'Database initialization failed.' }
 
-java -cp 'out;lib/*' Main
+java -cp 'out;lib/*' grocerystore.Main
 ```
 
-Open [http://127.0.0.1:8080/](http://127.0.0.1:8080/). Customers can register on the website. To create a local Manager or Deliveryman account, stop the server, run the following command in the same terminal, and then start `Main` again:
+Open [http://127.0.0.1:8080/](http://127.0.0.1:8080/). Customers can register on the website. To create a local Manager or Deliveryman account, stop the server, run the following command in the same terminal, and then start `grocerystore.Main` again:
 
 ```powershell
 java -cp 'out;lib/*' admin.CreateStaff

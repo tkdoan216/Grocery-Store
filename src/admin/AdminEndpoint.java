@@ -7,7 +7,7 @@ import com.sun.net.httpserver.HttpHandler;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
-import customer.login.LoginSessions;
+import grocerystore.controller.LoginSessions;
 
 public class AdminEndpoint implements HttpHandler {
     private final Gson gson = new Gson();

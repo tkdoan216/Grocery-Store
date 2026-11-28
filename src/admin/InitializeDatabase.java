@@ -15,7 +15,11 @@ public final class InitializeDatabase {
             throw new IllegalStateException("Set GROCERY_DB_URL, GROCERY_DB_USER, and GROCERY_DB_PASSWORD.");
         }
 
-        String schema = Files.readString(Path.of("database", "hosted-schema.sql"));
+        String schema = Files.readString(Path.of("database", "schema.sql"));
+        String[] sections = schema.split("(?m)^DELIMITER \\$\\$[ \\t]*\\r?$", 2);
+        if (sections.length != 2) {
+            throw new IllegalStateException("Missing account directory section in database/schema.sql.");
+        }
         try (var conn = DriverManager.getConnection(url, user, password);
              var statement = conn.createStatement()) {
             boolean legacyUsers;
@@ -34,11 +38,11 @@ public final class InitializeDatabase {
             if (legacyUsers && !hasAccounts) {
                 statement.executeUpdate("RENAME TABLE users TO accounts");
             }
-            for (String entry : schema.split(";")) {
+            for (String entry : sections[0].split(";")) {
                 String sql = entry.strip();
                 if (sql.isEmpty()) continue;
                 if (!sql.startsWith("CREATE TABLE IF NOT EXISTS ")) {
-                    throw new IllegalStateException("Unexpected statement in hosted-schema.sql.");
+                    throw new IllegalStateException("Unexpected statement in database/schema.sql.");
                 }
                 statement.executeUpdate(sql);
             }
@@ -63,8 +67,8 @@ public final class InitializeDatabase {
                 }
                 if (view) statement.executeUpdate("DROP VIEW " + table);
             }
-            String directorySql = Files.readString(Path.of("database", "account-directories.sql"));
-            for (String command : directorySql.split("(?m)^-- next\\s*$")) {
+            String directorySql = sections[1].replaceFirst("(?m)^DELIMITER ;[ \\t]*\\r?$", "");
+            for (String command : directorySql.split("\\$\\$")) {
                 if (!command.isBlank()) statement.execute(command.strip());
             }
             try (var checks = statement.executeQuery("""
