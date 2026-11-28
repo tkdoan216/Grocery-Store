@@ -5,4 +5,3 @@
 .env.*
 *.pem
 *.key
-/database/grocery_store.sql

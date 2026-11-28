@@ -28,7 +28,7 @@ The browser calls the Java HTTP API. Java endpoints validate requests and check 
 
 Install JDK 17 and start MySQL. Create an empty database named `grocery_store`. Use a MySQL account with permission to create tables and triggers in that database. Open PowerShell in the project root and run:
 
-The Java initializer uses `database/schema.sql` for both local MySQL and Railway. After initializing the database, select it in MySQL Workbench and run `database/seed.sql` if you want sample data. It adds catalog data and demo orders when the corresponding demo accounts exist. Keep `database/grocery_store.sql`, the local database dump, private.
+The Java initializer uses `database/schema.sql` for both local MySQL and Railway. After initializing the database, select it in MySQL Workbench and run `database/seed.sql` if you want sample data. It adds catalog data and demo orders when the corresponding demo accounts exist. `database/grocery_store.sql` is a demo snapshot with fictional account and address data. The accounts are disabled and the dump contains no password hashes. Import it only into an empty demo database. Use `schema.sql` for the current application.
 
 ```powershell
 $env:GROCERY_DB_URL = 'jdbc:mysql://localhost:3306/grocery_store'
