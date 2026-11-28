@@ -6,11 +6,9 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import customer.login.LoginSessions;
 import customer.order.JdbcOrderDAO;
-import customer.order.PlaceOrderRequest;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.List;
 import java.util.Map;
 
 public class ManagerOrderEndpoint implements HttpHandler {
@@ -18,7 +16,6 @@ public class ManagerOrderEndpoint implements HttpHandler {
     private final LoginSessions sessions;
     private final JdbcOrderDAO orderDAO;
 
-    private record CreateOrder(int customerId, List<PlaceOrderRequest.Item> items) {}
     private record AssignDeliveryman(int orderId, int deliverymanId, Integer previousDeliverymanId) {}
 
     public ManagerOrderEndpoint(LoginSessions sessions, JdbcOrderDAO orderDAO) {
@@ -37,8 +34,8 @@ public class ManagerOrderEndpoint implements HttpHandler {
             }
 
             String method = exchange.getRequestMethod();
-            if (!"GET".equals(method) && (options || (!"POST".equals(method) && !"PATCH".equals(method)))) {
-                exchange.getResponseHeaders().set("Allow", options ? "GET" : "GET, POST, PATCH");
+            if (!"GET".equals(method) && (options || !"PATCH".equals(method))) {
+                exchange.getResponseHeaders().set("Allow", options ? "GET" : "GET, PATCH");
                 sendJson(exchange, 405, Map.of("message", "Method not allowed."));
                 return;
             }
@@ -75,11 +72,7 @@ public class ManagerOrderEndpoint implements HttpHandler {
                     return;
                 }
                 String json = new String(body, StandardCharsets.UTF_8);
-                if ("POST".equals(method)) {
-                    createOrder(exchange, gson.fromJson(json, CreateOrder.class));
-                } else {
-                    assignDeliveryman(exchange, gson.fromJson(json, AssignDeliveryman.class));
-                }
+                assignDeliveryman(exchange, gson.fromJson(json, AssignDeliveryman.class));
             } catch (JsonParseException e) {
                 sendJson(exchange, 400, Map.of("message", "Invalid order request."));
             } catch (IllegalArgumentException e) {
@@ -88,14 +81,6 @@ public class ManagerOrderEndpoint implements HttpHandler {
                 sendJson(exchange, 503, Map.of("message", e.getMessage()));
             }
         }
-    }
-
-    private void createOrder(HttpExchange exchange, CreateOrder request) throws IOException {
-        if (request == null || request.customerId() <= 0) {
-            throw new IllegalArgumentException("Choose a customer.");
-        }
-        int id = orderDAO.createOrder(request.customerId(), new PlaceOrderRequest(request.items()));
-        sendJson(exchange, 201, Map.of("id", id));
     }
 
     private void assignDeliveryman(HttpExchange exchange, AssignDeliveryman request) throws IOException {

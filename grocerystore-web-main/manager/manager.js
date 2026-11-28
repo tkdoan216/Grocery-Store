@@ -1,7 +1,8 @@
 'use strict';
 
 const me = requireRole('MANAGER', 'ADMIN');
-let tab = 'orders';
+let tab = 'products';
+let productIdDescending = false;
 let renderVersion = 0;
 let ordersRefreshRunning = false;
 let products = [], categories = [], orders = [];
@@ -113,31 +114,32 @@ async function render(reason = 'mutation') {
 function renderProducts() {
   $('#content').innerHTML =
     '<div class="section-title">Products</div>' +
-    '<div class="table-wrap"><table><thead><tr><th>ID</th><th>Name</th><th>Category</th><th class="num">Price</th><th class="num">Quantity</th><th>Expires</th><th></th></tr></thead><tbody>' +
-    (products.map(p =>
+    '<div class="table-wrap"><table><thead><tr><th><button type="button" class="sort-button" id="sort-products-id" aria-label="Sort products by ID" aria-sort="' + (productIdDescending ? 'descending' : 'ascending') + '">ID ' + (productIdDescending ? '↓' : '↑') + '</button></th><th>Name</th><th>Category</th><th class="num">Price</th><th class="num">Quantity</th><th>Expires</th><th></th></tr></thead><tbody>' +
+    ([...products].sort((a, b) => productIdDescending ? b.id - a.id : a.id - b.id).map(p =>
       '<tr><td>' + p.id + '</td><td>' + esc(p.name) + '</td><td>' + esc(p.category) + '</td>' +
       '<td class="num">' + money(p.price) + '</td><td class="num">' + p.quantity + '</td>' +
       '<td>' + esc(p.expirationDate || 'Never') + '</td>' +
       '<td><button class="btn secondary small" data-edit="' + p.id + '">Edit</button> ' +
-      '<button class="btn danger small" data-del="' + p.id + '">Discontinue</button></td></tr>').join('')
+      '<button class="btn danger small" data-del="' + p.id + '">Delete</button></td></tr>').join('')
       || '<tr><td colspan="7" class="empty">No products yet.</td></tr>') +
     '</tbody></table></div>' +
     '<div class="form-row"><button class="btn primary" id="add-product">+ Add product</button></div>';
 
   $('#add-product').onclick = () => productForm(null);
+  $('#sort-products-id').onclick = () => { productIdDescending = !productIdDescending; renderProducts(); };
   $$('[data-edit]').forEach(b => b.onclick = () => productForm(products.find(p => p.id === Number(b.dataset.edit))));
-  bindDiscontinueButtons();
+  bindDeleteButtons();
 }
 
-function bindDiscontinueButtons() {
+function bindDeleteButtons() {
   $$('[data-del]').forEach(b => b.onclick = async () => {
     const p = products.find(x => x.id === Number(b.dataset.del));
-    if (!p || !await confirmDialog('Stop selling "' + p.name + '"? Existing orders will keep this product.',
-        'Discontinue product', 'Discontinue')) return;
+    if (!p || !await confirmDialog('Remove "' + p.name + '" from the active product list? Past orders will keep this product.',
+        'Delete product', 'Delete')) return;
     b.disabled = true;
     try {
       await DAO.ProductDAO.delete(p.id);
-      toast('Product discontinued.', 'success');
+      toast('Product removed from the active product list.', 'success');
       render();
     } catch (error) {
       toast(error.message, 'error');
@@ -314,22 +316,6 @@ function lotExpiryLabel(lot) {
   }[lot.expiryStatus] || ['Unavailable', ''];
 }
 
-function stockLotClass(lot) {
-  if (!lot || lot.quantity === 0) return '';
-  const [, badge] = lotExpiryLabel(lot);
-  if (badge === 'low') return 'row-low';
-  return badge === 'soon' ? 'row-soon' : '';
-}
-
-function stockLotCells(lot) {
-  const [label, badge] = lotExpiryLabel(lot);
-  const sellableQuantity = lot.expiryStatus === 'EXPIRED' ? 0 : lot.quantity;
-  return '<td class="num">' + lot.quantity + '</td><td class="num">' + sellableQuantity + '</td>' +
-    '<td>' + esc(formatStockDate(lot.expirationDate, 'No expiry')) + '</td>' +
-    '<td><span class="badge ' + badge + '">' + label + '</span></td>' +
-    '<td>' + esc(formatStockDate(lot.restockDate, '—')) + '</td>';
-}
-
 function discardLotButton(productId, lot) {
   return lot && lot.quantity > 0
     ? '<button class="btn danger small" data-discard="' + lot.id + '" data-product="' + productId + '">Discard lot</button>'
@@ -349,29 +335,43 @@ function renderStock() {
       '<div class="stat"><div class="muted">Lots expiring within 7 days</div><div class="stat-value">' + soonCount + '</div></div>' +
       '<div class="stat"><div class="muted">Expired lots</div><div class="stat-value">' + expiredCount + '</div></div>' +
     '</div>' +
-    '<div class="table-wrap"><table><thead><tr><th>Product</th><th class="num">On hand</th><th class="num">Sellable</th><th>Expiration date</th><th>Expiry status</th><th>Received date</th><th>Actions</th></tr></thead><tbody>' +
+    '<div class="table-wrap"><table><thead><tr><th>Name</th><th class="num">Quantity</th><th class="num">Low-stock at</th><th>Expires</th><th>Last restocked</th><th>Status</th><th></th></tr></thead><tbody>' +
     (products.map(p => {
-      const [firstLot, ...laterLots] = [...(p.batches || [])].sort((a, b) => a.id - b.id);
-      const firstLotClass = stockLotClass(firstLot);
+      const lots = [...(p.batches || [])].filter(lot => lot.quantity > 0).sort((a, b) => a.id - b.id);
+      const [firstLot, ...laterLots] = lots;
       const low = p.quantity <= p.lowStockThreshold;
-      const summary =
-        '<tr class="' + (low ? 'row-low' : firstLotClass) + '"><td><b>' + esc(p.name) + '</b></td>' +
-        (firstLot ? stockLotCells(firstLot) : '<td class="num">0</td><td class="num">0</td><td colspan="3"></td>') +
-        '<td><button class="btn primary small" data-restock="' + p.id + '">Restock</button> ' +
-        '<button class="btn danger small" data-del="' + p.id + '">Discontinue</button> ' +
-        discardLotButton(p.id, firstLot) + '</td></tr>';
-
-      const detail = laterLots.map(lot => {
-        const received = lot.receivedQuantity == null ? '' : 'Received ' + lot.receivedQuantity;
-        return '<tr class="' + stockLotClass(lot) + '">' +
-          '<td style="padding-left:24px"><span class="muted">' + received + '</span></td>' +
-          stockLotCells(lot) + '<td>' + discardLotButton(p.id, lot) + '</td></tr>';
-      }).join('');
-      return summary + detail;
+      const rowClass = lot => low || lot?.expiryStatus === 'EXPIRED' ? 'row-low'
+        : ['EXPIRING_SOON', 'EXPIRES_TODAY'].includes(lot?.expiryStatus) ? 'row-soon' : '';
+      const quantityLine = lot => '<span class="stock-lot-line"><b>' + lot.quantity + '</b>' +
+        (lot.receivedQuantity == null ? '' : ' <span class="muted">(' + lot.receivedQuantity + ' received)</span>') + '</span>';
+      const expiryLine = lot => '<span class="stock-lot-line">' + esc(formatStockDate(lot.expirationDate, 'Never')) + '</span>';
+      const restockLine = lot => '<span class="stock-lot-line">' + esc(formatStockDate(lot.restockDate, '—')) + '</span>';
+      const statusLine = lot => {
+        const [label, badge] = lotExpiryLabel(lot);
+        return '<span class="stock-lot-line"><span class="badge ' + badge + '">' + esc(label) + '</span></span>';
+      };
+      const visibleLots = firstLot ? [firstLot, ...laterLots] : [];
+      const quantities = visibleLots.length ? visibleLots.map(quantityLine).join('')
+        : '<span class="stock-lot-line">' + (p.totalQuantity || 0) + '</span>';
+      const expiries = visibleLots.length ? visibleLots.map(expiryLine).join('') : '<span class="stock-lot-line">—</span>';
+      const restocks = visibleLots.length ? visibleLots.map(restockLine).join('') : '<span class="stock-lot-line">—</span>';
+      const statuses = visibleLots.length ? visibleLots.map(statusLine).join('') : '<span class="badge ok">No stock</span>';
+      const firstStatus = low ? '<span class="badge low stock-warning">Low stock</span>' : '';
+      const actions = '<button class="btn primary small" data-restock="' + p.id + '">Restock</button> ' +
+        '<button class="btn danger small" data-del="' + p.id + '">Delete</button> ' +
+        visibleLots.map(lot => discardLotButton(p.id, lot)).join('');
+      const main = '<tr class="' + rowClass(firstLot) + '"><td><b>' + esc(p.name) + '</b></td>' +
+        '<td class="num">' + quantities + '</td><td class="num">' + p.lowStockThreshold + '</td>' +
+        '<td>' + expiries + '</td><td>' + restocks + '</td><td>' + firstStatus + statuses + '</td><td>' + actions + '</td></tr>';
+      const additional = laterLots.map(lot => '<tr class="' + rowClass(lot) + '"><td class="muted stock-lot-name">Additional delivery</td>' +
+        '<td class="num">' + quantityLine(lot) + '</td><td class="num">' + p.lowStockThreshold + '</td>' +
+        '<td>' + expiryLine(lot) + '</td><td>' + restockLine(lot) + '</td><td>' + statusLine(lot) + '</td>' +
+        '<td>' + discardLotButton(p.id, lot) + '</td></tr>').join('');
+      return main + additional;
     }).join('') || '<tr><td colspan="7" class="empty">No products yet.</td></tr>') +
     '</tbody></table></div>';
 
-  bindDiscontinueButtons();
+  bindDeleteButtons();
   $$('[data-restock]').forEach(b => b.onclick = () => restockForm(products.find(p => p.id === Number(b.dataset.restock))));
   $$('[data-discard]').forEach(b => b.onclick = async () => {
     if (!await confirmDialog('Remove this lot from stock?', 'Discard lot', 'Discard lot')) return;
@@ -424,7 +424,6 @@ function restockForm(p) {
 function renderOrders() {
   $('#content').innerHTML =
     '<div class="section-title">All orders</div>' +
-    '<div class="form-row"><button class="btn primary" id="create-order">+ Create order</button></div>' +
     '<div class="table-wrap"><table><thead><tr><th>Order ID</th><th>Placed at</th><th>Customer</th><th>Address</th><th>Items</th><th class="num">Total</th><th>Status</th><th>Deliveryman</th></tr></thead><tbody>' +
     (orders.map(o =>
       '<tr><td><b>' + esc(orderCode(o.id)) + '</b></td><td>' + esc(o.dateTime || o.date) + '</td><td>' + esc(o.customerName) + '</td>' +
@@ -436,7 +435,6 @@ function renderOrders() {
       || '<tr><td colspan="8" class="empty">No orders yet.</td></tr>') +
     '</tbody></table></div>';
 
-  $('#create-order').onclick = createOrderForm;
   $$('[data-assign-order]').forEach(button => button.onclick = () => {
     const order = orders.find(item => item.id === Number(button.dataset.assignOrder));
     if (order) assignOrderForm(order);
@@ -476,58 +474,6 @@ async function assignOrderForm(order) {
     const deliverymanId = Number($('#order-deliveryman', form).value);
     await DAO.OrderDAO.assignDeliveryman(order.id, deliverymanId, order.deliverymanId ?? null);
     return 'Deliveryman assigned.';
-  });
-}
-
-async function createOrderForm() {
-  let customers, catalog;
-  try {
-    const result = await Promise.all([DAO.OrderDAO.findOrderOptions(), DAO.ProductDAO.findCatalog()]);
-    customers = result[0].customers;
-    catalog = result[1].filter(product => product.quantity > 0);
-  } catch (error) {
-    toast(error.message, 'error');
-    return;
-  }
-  if (tab !== 'orders') return;
-  if (!customers.length || !catalog.length) {
-    toast('An order needs a customer with an address and a product in stock.', 'error');
-    return;
-  }
-
-  const form = document.createElement('form');
-  form.innerHTML = '<h3>Create order</h3>' +
-    '<div class="field"><label for="order-customer">Customer</label>' +
-    '<select id="order-customer" required><option value="">Select a customer</option>' +
-    orderContactOptions(customers) + '</select></div>' +
-    '<p>The order uses the customer’s saved delivery address.</p>' +
-    '<div data-order-items></div><button type="button" class="btn secondary small" data-add-order-item>Add item</button>' +
-    '<div class="error-text" data-order-error role="alert"></div>' +
-    '<div class="modal-actions"><button type="button" class="btn secondary" data-order-cancel>Cancel</button>' +
-    '<button type="submit" class="btn primary">Create order</button></div>';
-  const itemsBox = $('[data-order-items]', form);
-  const options = catalog.map(product => '<option value="' + product.id + '">' +
-    esc(product.name + ' · ' + money(product.price) + ' · ' + product.quantity + ' available') + '</option>').join('');
-  function addItem() {
-    const row = document.createElement('div');
-    row.className = 'form-row';
-    row.innerHTML = '<div class="field"><select aria-label="Product" required><option value="">Select a product</option>' +
-      options + '</select></div><div class="field"><input aria-label="Quantity" type="number" min="1" step="1" value="1" required></div>' +
-      '<button type="button" class="btn secondary small">Remove</button>';
-    $('button', row).onclick = () => { if (itemsBox.children.length > 1) row.remove(); };
-    itemsBox.append(row);
-  }
-  $('[data-add-order-item]', form).onclick = addItem;
-  addItem();
-  submitManagerOrderForm(form, async () => {
-    const items = Array.from(itemsBox.children, row => ({
-      productId: Number($('select', row).value), qty: Number($('input', row).value)
-    }));
-    if (new Set(items.map(item => item.productId)).size !== items.length) {
-      throw new Error('Enter each product once and set its total quantity.');
-    }
-    const order = await DAO.OrderDAO.createForCustomer(Number($('#order-customer', form).value), items);
-    return 'Created order ' + orderCode(order.id) + '.';
   });
 }
 

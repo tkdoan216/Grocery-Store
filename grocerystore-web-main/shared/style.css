@@ -16,6 +16,11 @@ body {
   background: var(--bg);
 }
 .muted { color: var(--muted); }
+.sort-button { border: 0; padding: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.sort-button:hover { color: var(--brand); }
+.stock-lot-line { display: block; min-height: 1.5em; white-space: nowrap; }
+.stock-lot-name { padding-left: 16px; }
+.stock-warning { display: inline-block; margin: 0 0 4px; }
 
 /* ---------- buttons and inputs ---------- */
 .btn {

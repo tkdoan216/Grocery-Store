@@ -25,14 +25,14 @@ import product.ProductEndpoint;
 public class Main {
     private static final Path WEB_ROOT = Path.of("grocerystore-web-main");
     private static final Map<String, String> WEB_ALIASES = Map.ofEntries(
-            Map.entry("/", "auth/index.html"),
-            Map.entry("/index.html", "auth/index.html"),
-            Map.entry("/customer/", "customer/index.html"),
-            Map.entry("/customer.html", "customer/index.html"),
-            Map.entry("/manager/", "manager/index.html"),
-            Map.entry("/manager.html", "manager/index.html"),
-            Map.entry("/deliveryman/", "deliveryman/index.html"),
-            Map.entry("/deliveryman.html", "deliveryman/index.html"),
+            Map.entry("/", "index.html"),
+            Map.entry("/index.html", "index.html"),
+            Map.entry("/customer/", "customer.html"),
+            Map.entry("/customer.html", "customer.html"),
+            Map.entry("/manager/", "manager.html"),
+            Map.entry("/manager.html", "manager.html"),
+            Map.entry("/deliveryman/", "deliveryman.html"),
+            Map.entry("/deliveryman.html", "deliveryman.html"),
             Map.entry("/css/style.css", "shared/style.css"),
             Map.entry("/js/api.js", "shared/api.js"),
             Map.entry("/js/common.js", "shared/common.js"),

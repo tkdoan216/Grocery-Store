@@ -20,13 +20,15 @@ The browser calls the Java HTTP API. Java endpoints validate requests and check 
 | --- | --- |
 | [src/](src/) | Java endpoints, controllers, JDBC DAOs, and terminal utilities. |
 | [grocerystore-web-main/](grocerystore-web-main/) | HTML pages, styles, and JavaScript. |
-| [database/](database/) | Database schema and initialization scripts. |
+| [database/](database/) | Separate local and hosted schemas, account directory setup, and optional seed data. |
 | [lib/](lib/) | MySQL Connector/J, Gson, jBCrypt, HikariCP, and SLF4J. |
 | [Dockerfile](Dockerfile) | Java 17 build and runtime configuration for deployment. |
 
 ## Run locally on Windows
 
 Install JDK 17 and start MySQL. Create an empty database named `grocery_store`. Use a MySQL account with permission to create tables and triggers in that database. Open PowerShell in the project root and run:
+
+For a fresh local database, run `database/schema.sql`, then `database/seed.sql` in MySQL Workbench. The seed file adds catalog data and three sample orders when its demo users already exist. It does not add passwords or reset existing data. `database/hosted-schema.sql` is used by the Railway app and is intentionally separate from the local schema. The app deployment uses `database/account-directories.sql` for the customer and staff directory tables.
 
 ```powershell
 $env:GROCERY_DB_URL = 'jdbc:mysql://localhost:3306/grocery_store'

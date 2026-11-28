@@ -86,7 +86,7 @@ public class ManagerProductEndpoint implements HttpHandler {
                             ? productDAO.discardBatch(removal.id(), removal.batchId())
                             : productDAO.archiveProduct(removal.id());
                     sendJson(exchange, removed ? 200 : 404, Map.of(
-                            "message", removed ? (batchRoute ? "Lot removed." : "Product discontinued.")
+                            "message", removed ? (batchRoute ? "Lot removed." : "Product deleted from the active catalog.")
                                     : "That product or lot is no longer available."));
                     return;
                 }

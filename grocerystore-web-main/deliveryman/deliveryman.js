@@ -12,7 +12,6 @@ function init() {
   $('#who').innerHTML = icon('user') + esc(me.name);
   $('#logout').onclick = logout;
   $('#delivery-refresh').onclick = reload;
-  $('#delivery-status-filter').onchange = renderOrders;
   $('#rows').onclick = event => {
     const row = event.target.closest('tr[data-id]');
     if (!row) return;
@@ -65,13 +64,11 @@ async function loadOrders() {
 
 function renderOrders() {
   if (!loaded) return;
-  const filter = $('#delivery-status-filter').value;
-  const visible = orders.filter(order => !filter || order.status === filter);
+  const visible = orders;
   const selected = visible.find(order => order.id === selectedId);
   if (!selected) selectedId = null;
 
-  const summary = visible.length + (visible.length === 1 ? ' order' : ' orders') +
-    (filter ? ' shown' : ' assigned');
+  const summary = visible.length + (visible.length === 1 ? ' assigned order' : ' assigned orders');
   if ($('#delivery-summary').textContent !== summary) $('#delivery-summary').textContent = summary;
 
   $('#rows').innerHTML = visible.length ? visible.map(order => {
@@ -82,7 +79,7 @@ function renderOrders() {
       esc(orderCode(order.id)) + '</button></td><td>' + esc(order.customerName) + '</td>' +
       '<td>' + esc(order.address) + '</td><td>' + statusBadge(order.status) + '</td></tr>';
   }).join('') : '<tr><td colspan="4" class="empty">' +
-    (filter ? 'No assigned orders match this status.' : 'No orders assigned yet.') + '</td></tr>';
+    'No orders assigned yet.</td></tr>';
 
   renderDetails(selected);
 }
@@ -123,8 +120,6 @@ async function advanceOrder(order, next, label, action) {
     if (!await confirmDialog(label + ' for order ' + orderCode(order.id) + '?', 'Please confirm', label)) return;
     await currentReload;
     await DAO.OrderDAO.updateStatus(order.id, next);
-    const filter = $('#delivery-status-filter');
-    if (selectedId === order.id && filter.value) filter.value = next;
     toast(orderCode(order.id) + ' is now ' + statusLabel(next) + '.', 'success');
     await reload();
   } catch (error) {

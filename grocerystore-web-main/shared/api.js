@@ -104,8 +104,7 @@
         body: JSON.stringify({ id, product })
       });
     },
-    // FK rule: a product that appears in an order cannot be deleted (RESTRICT).
-    // Discontinues the product while retaining history.
+    // Archive the product from active catalog views while preserving order history.
     delete(id) {
       return managerProductRequest('/api/manager/products', {
         method: 'DELETE',
@@ -188,13 +187,6 @@
     },
     findOrderOptions() {
       return orderRequest(undefined, '/api/manager/order-options');
-    },
-    createForCustomer(customerId, items) {
-      return orderRequest({
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ customerId, items })
-      }, '/api/manager/orders');
     },
     assignDeliveryman(orderId, deliverymanId, previousDeliverymanId) {
       return orderRequest({
