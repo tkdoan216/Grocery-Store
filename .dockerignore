@@ -1,0 +1,17 @@
+**
+!Dockerfile
+!.dockerignore
+!src/
+!src/**
+!lib/
+!lib/*.jar
+!grocerystore-web-main/
+!grocerystore-web-main/**
+!database/
+!database/hosted-schema.sql
+**/.env
+**/.env.*
+**/*.sql
+!database/hosted-schema.sql
+
+!database/account-directories.sql

@@ -1,0 +1,9 @@
+/out/
+/target/
+*.class
+.env
+.env.*
+*.pem
+*.key
+/database/seed.sql
+/database/grocery_store.sql

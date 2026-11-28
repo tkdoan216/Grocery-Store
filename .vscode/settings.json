@@ -1,0 +1,13 @@
+{
+  "files.exclude": {
+    "out": true,
+    "**/*.class": true
+  },
+  "java.project.sourcePaths": [
+    "src"
+  ],
+  "java.project.referencedLibraries": [
+    "lib/**/*.jar"
+  ],
+  "java.project.outputPath": "out"
+}
