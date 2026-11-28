@@ -1,29 +1,57 @@
 package grocerystore.controller;
 
-import grocerystore.model.order.PlaceOrderRequest;
 import grocerystore.dao.OrderDAO;
+import grocerystore.dao.ProductDAO;
+import grocerystore.model.order.PlaceOrderRequest;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
 import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpHandler;
+import com.sun.net.httpserver.HttpServer;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
-public class CustomerController implements HttpHandler {
+public final class CustomerController {
     private final Gson gson = new Gson();
     private final LoginSessions sessions;
     private final OrderDAO orderDAO;
+    private final ProductDAO productDAO;
 
-    public CustomerController(LoginSessions sessions, OrderDAO orderDAO) {
+    public CustomerController(LoginSessions sessions, OrderDAO orderDAO, ProductDAO productDAO) {
         this.sessions = sessions;
         this.orderDAO = orderDAO;
+        this.productDAO = productDAO;
     }
 
-    @Override
-    public void handle(HttpExchange exchange) throws IOException {
+    public void registerRoutes(HttpServer server) {
+        server.createContext("/api/products", this::handleCatalog);
+        server.createContext("/api/orders", this::handleOrders);
+    }
+
+    private void handleCatalog(HttpExchange exchange) throws IOException {
+        try (exchange) {
+            if (!"/api/products".equals(exchange.getRequestURI().getPath())) {
+                sendJson(exchange, 404, Map.of("message", "Not found."));
+                return;
+            }
+
+            if (!"GET".equals(exchange.getRequestMethod())) {
+                exchange.getResponseHeaders().set("Allow", "GET");
+                sendJson(exchange, 405, Map.of("message", "Use GET to load products."));
+                return;
+            }
+
+            try {
+                sendJson(exchange, 200, productDAO.findAll());
+            } catch (IllegalStateException e) {
+                sendJson(exchange, 503, Map.of("message", "Could not load products."));
+            }
+        }
+    }
+
+    private void handleOrders(HttpExchange exchange) throws IOException {
         try (exchange) {
             if (!"/api/orders".equals(exchange.getRequestURI().getPath())) {
                 sendJson(exchange, 404, Map.of("message", "Not found."));

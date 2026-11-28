@@ -5,11 +5,9 @@ import grocerystore.controller.ManagerController;
 import grocerystore.dao.DaoFactory;
 
 import grocerystore.controller.LoginController;
-import grocerystore.controller.LoginEndpoint;
 import grocerystore.controller.LoginSessions;
 import grocerystore.controller.CustomerController;
 import grocerystore.controller.DeliverymanController;
-import grocerystore.controller.ProductEndpoint;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -57,12 +55,10 @@ public class Main {
         Runtime.getRuntime().addShutdownHook(new Thread(database::close));
         var daoFactory = new DaoFactory(database.getDataSource());
         var userDAO = daoFactory.getUserDAO();
-        var loginController = new LoginController(userDAO);
         var productDAO = daoFactory.getProductDAO();
         var orderDAO = daoFactory.getOrderDAO();
         var sessions = new LoginSessions(userDAO::isActive);
         boolean secureCookies = Boolean.parseBoolean(System.getenv("GROCERY_SECURE_COOKIES"));
-        var accountEndpoint = new LoginEndpoint(loginController, sessions, secureCookies);
 
         String host = System.getenv().getOrDefault("GROCERY_BIND_HOST", "127.0.0.1");
         int port = Integer.parseInt(System.getenv().getOrDefault("PORT", "8080"));
@@ -71,13 +67,10 @@ public class Main {
                 new ArrayBlockingQueue<>(32), new ThreadPoolExecutor.CallerRunsPolicy()));
         server.createContext("/healthz", exchange -> checkHealth(exchange, database));
         server.createContext("/", Main::servePage);
-        server.createContext("/api/login", accountEndpoint);
-        server.createContext("/api/session", accountEndpoint);
-        server.createContext("/api/register", accountEndpoint);
-        server.createContext("/api/logout", accountEndpoint);
-        server.createContext("/api/products", new ProductEndpoint(productDAO));
-        server.createContext("/api/orders", new CustomerController(sessions, orderDAO));
+        new LoginController(userDAO, sessions, secureCookies).registerRoutes(server);
+        new CustomerController(sessions, orderDAO, productDAO).registerRoutes(server);
         new ManagerController(sessions, orderDAO, productDAO).registerRoutes(server);
+        server.createContext("/api/deliveryman/orders", new DeliverymanController(sessions, orderDAO));
         server.start();
         System.out.println("Open http://" + host + ":" + server.getAddress().getPort());
     }
