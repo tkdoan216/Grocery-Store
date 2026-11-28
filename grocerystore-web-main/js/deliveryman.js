@@ -65,8 +65,8 @@ async function loadOrders() {
 function renderOrders() {
   if (!loaded) return;
   const visible = orders;
-  const selected = visible.find(order => order.id === selectedId);
-  if (!selected) selectedId = null;
+  const selected = visible.find(order => order.id === selectedId) ?? visible[0];
+  selectedId = selected?.id ?? null;
 
   const summary = visible.length + (visible.length === 1 ? ' assigned order' : ' assigned orders');
   if ($('#delivery-summary').textContent !== summary) $('#delivery-summary').textContent = summary;
@@ -87,7 +87,7 @@ function renderOrders() {
 function renderDetails(order) {
   const box = $('#details');
   if (!order) {
-    box.innerHTML = '<h2 class="section-title">Order details</h2><p class="muted">Select an order to see its details.</p>';
+    box.innerHTML = '<h2 class="section-title">Order details</h2><p class="muted">Details will appear when an order is assigned to you.</p>';
     return;
   }
 

@@ -422,9 +422,9 @@ function renderOrders() {
       '<tr><td><b>' + esc(orderCode(o.id)) + '</b></td><td>' + esc(o.dateTime || o.date) + '</td><td>' + esc(o.customerName) + '</td>' +
       '<td>' + esc(o.address) + '</td><td>' + o.items.map(i => esc(i.name) + ' ×' + i.qty).join(', ') + '</td>' +
       '<td class="num">' + money(o.total) + '</td><td>' + statusBadge(o.status) + '</td>' +
-      '<td>' + esc(o.deliverymanName || 'Unassigned') +
-      (o.status === 'PENDING' ? ' <button class="btn secondary small" data-assign-order="' + o.id + '">' +
-        (o.deliverymanId ? 'Reassign' : 'Assign') + '</button>' : '') + '</td></tr>').join('')
+      '<td><div class="order-assignment"><span>' + esc(o.deliverymanName || 'Unassigned') + '</span>' +
+      (o.status === 'PENDING' ? '<button type="button" class="btn secondary small" data-assign-order="' + o.id + '">' +
+        (o.deliverymanId ? 'Reassign' : 'Assign') + '</button>' : '') + '</div></td></tr>').join('')
       || '<tr><td colspan="8" class="empty">No orders yet.</td></tr>') +
     '</tbody></table></div>';
 

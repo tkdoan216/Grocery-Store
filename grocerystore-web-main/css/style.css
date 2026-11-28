@@ -19,6 +19,8 @@ body {
 .sort-button { border: 0; padding: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
 .sort-button:hover { color: var(--brand); }
 .stock-table .stock-actions { white-space: nowrap; }
+.order-assignment { display: grid; justify-items: start; gap: 6px; }
+.order-assignment .btn { min-width: 6.5rem; }
 .stock-lot-branch {
   position: relative;
   display: inline-block;
