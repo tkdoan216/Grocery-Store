@@ -14,13 +14,20 @@ A web application for a Java OOP course project. Customers can place orders, man
 
 ## Architecture
 
-The browser calls the Java HTTP API. Java endpoints validate requests and check permissions. The DAO classes run SQL through JDBC to read and update MySQL. HikariCP lets the application reuse database connections.
+The browser sends HTTP requests through `js/api.js` to the Java controllers. The controllers validate requests, check permissions, and call the DAO layer when they need to read or write data. The JDBC implementations run SQL in MySQL, and HikariCP manages the connection pool.
+
+```text
+Web UI → js/api.js → Java controllers → JDBC DAOs → MySQL
+```
+
+The four main controllers are `LoginController`, `CustomerController`, `ManagerController`, and `DeliverymanController`. `grocerystore.Main` starts the HTTP server and registers the API routes.
 
 | Path | Contents |
 | --- | --- |
-| [src/](src/) | Java endpoints, controllers, JDBC DAOs, and terminal utilities. |
+| [src/grocerystore/](src/grocerystore/) | Java application entry point, models, controllers, and JDBC DAOs. |
+| [src/admin/](src/admin/) | Terminal utilities for database initialization and staff account management. |
 | [grocerystore-web-main/](grocerystore-web-main/) | HTML pages, styles, and JavaScript. |
-| [database/](database/) | Shared MySQL schema and optional demo seed data. |
+| [database/](database/) | MySQL schema, demo seed, and demo snapshot. |
 | [lib/](lib/) | MySQL Connector/J, Gson, jBCrypt, HikariCP, and SLF4J. |
 | [Dockerfile](Dockerfile) | Java 17 build and runtime configuration for deployment. |
 
